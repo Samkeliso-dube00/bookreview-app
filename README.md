@@ -83,7 +83,7 @@ The frontend is served through Nginx. API requests are forwarded through the int
 The implementation is documented in the repository.
 
 - [Application Documentation](APPLICATION_README.md)
-- [Manual AWS Deployment Guide](docs/MANUAL-DEPLOYMENT.md)
+- [Manual AWS Deployment Guide](docs/deployment/MANUAL-DEPLOYMENT.md)
 - [Deployment Screenshots](docs/images/)
 - [Troubleshooting Log](docs/troubleshooting/troubleshooting.md)
 
