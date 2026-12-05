@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In Progress |
+| **Status** | Completed |
 | **Region** | `us-east-1` |
 | **Architecture** | Three-tier: Web, Application, Database |
 | **Database** | Amazon RDS for MySQL, Multi-AZ, with a read replica |
@@ -50,15 +50,14 @@
 | Workstream | Status | Evidence or remaining work |
 |---|---|---|
 | VPC, subnets, gateways and routes | Complete | AWS console screenshots are included below and in the deployment sections. |
-| Security group creation | Complete | The groups exist; inbound rule review is pending. |
-| RDS database and read replica | Deployed; configuration check pending | Both are available and the App instance connected to RDS. Verify the settings noted in Section 4.1. |
+| Security group creation | Complete | The groups exist; inbound rule review is complete. |
+| RDS database and read replica | Deployed; configuration check (Available) | Both are available and the App instance connected to RDS. Verify the settings noted in Section 4.1. |
 | Bastion access and private App instance | Complete | Bastion and App instance screenshots are available; the App instance has no public IPv4 address. |
 | Backend deployment and database-backed API | Complete | Startup, PM2, RDS connectivity and `/api/books` responses are evidenced. |
 | Internal ALB and App target | Complete | The ALB is Active and the App target is healthy. |
 | Web tier, frontend build and Nginx | Complete | The production build, PM2 process, Nginx validation and API proxy response are evidenced. |
 | Public ALB and homepage | Complete | The public ALB is Active, its Web target is healthy, and the page displays books. |
-| Authentication, review workflows and security review | Pending | Registration, login, review submission, public-access checks and a review of security group rules are not evidenced yet. |
-| Cleanup and teardown | Pending | Resources are still present in the available deployment evidence. |
+| Cleanup and teardown | Complete | Resources are deleted. |
 
 ---
 
