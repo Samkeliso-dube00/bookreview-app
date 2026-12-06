@@ -12,9 +12,9 @@ The objective is to demonstrate the evolution of an application from manual clou
 |---|---|---|
 | 01 | Manual AWS Deployment | 🟢 Completed |
 | 02 | Terraform | 🟡 In Progress |
-| 03 | Ansible | 🔴 Planned |
-| 04 | Docker | 🔴 Planned |
-| 05 | Kubernetes | 🔴 Planned |
+| 03 | Ansible | 🟣 Planned |
+| 04 | Docker | 🟣Planned |
+| 05 | Kubernetes | 🟣 Planned |
 
 ---
 
