@@ -20,16 +20,18 @@ The objective is to demonstrate the evolution of an application from manual clou
 
 ## Stage 01: Manual AWS Deployment
 
-**Status:** 🟢 Completed
+**Status:** 🟢 Completed  
 **Platform:** Amazon Web Services
 
-**Overview:** Manually provisioned and deployed the Book Review application using a three-tier AWS architecture. The deployment covers VPC networking, public and private subnets, EC2, Application Load Balancers, Amazon RDS MySQL, Nginx and application configuration. This stage establishes the infrastructure foundation for the remaining deployment approaches.
+**Overview:**
+
+Manually provisioned and deployed the Book Review application on AWS using a three-tier architecture. This stage established the baseline infrastructure, including networking, compute, load balancing, database and web server components. The following stages build on this deployment by progressively automating and improving the same environment.
 
 ---
 
 ## Stage 02: Terraform: Infrastructure as Code
 
-**Status:** 🟠 In Progress  
+**Status:** 🟡  In Progress  
 **Platform:** Amazon Web Services
 
 **Overview:** Rebuild and enhance the existing AWS infrastructure using Terraform, introducing repeatable and version-controlled infrastructure provisioning.
