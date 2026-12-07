@@ -110,7 +110,7 @@ The deployment guide contains the procedure and supporting technical details for
 | Stage | Deployment Approach | Status |
 |---|---|---|
 | 01 | Manual AWS Deployment | 🟢 Completed |
-| 02 | Terraform | 🟡 | In Progress |
+| 02 | Terraform | 🟡  In Progress |
 | 03 | Ansible | 🟣 Planned |
 | 04 | Docker | 🟣 Planned |
 | 05 | Kubernetes | 🟣 Planned |
