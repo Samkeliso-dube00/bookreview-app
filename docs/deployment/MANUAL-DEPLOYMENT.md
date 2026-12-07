@@ -51,13 +51,13 @@
 
 *Deployed architecture.*
 
-### Architecture
+### 2.1 Architecture
 
 ![Book Review AWS architecture overview](../images/book-review-aws-overview-.png)
 
 ---
 
-### Components and services
+### 2.2 Components and services
 
 | Component | Infrastructure & Services |
 |---|---|
@@ -68,7 +68,7 @@
 
 >The read replica is provisioned for read scaling. The application does not send reads to it.
 
-### 🌐 Network design
+### 2.3 🌐 Network design
 
 | Item | Value |
 |---|---|
@@ -86,7 +86,7 @@
 
 >Auto-assign public IPv4 is off on every subnet. Only the Web instance and the bastion receive a public IP, set per instance at launch.
 
-#### Route Tables
+#### 2.3.1 Route Tables
 
 | Route table | Destination | Target |
 |---|---|---|
@@ -96,7 +96,7 @@
 | `bookreview-private-app-rt` | `0.0.0.0/0` | `bookreview-nat` |
 | `bookreview-private-db-rt` | `10.0.0.0/16` | local |
 
-#### Security Groups
+#### 2.3.2 Security Groups
 
 | Security Group | Port | Source |
 |---|---|---|
@@ -111,7 +111,7 @@
 
 >Every tier-to-tier rule uses a security group as its source, not an IP address.
 
-### Traffic flow
+### 2.4 Traffic flow
 
 1. A user opens the public ALB on port 80.
 2. The ALB forwards the request to Nginx on the Web instance.
@@ -498,7 +498,9 @@ node src/server.js
 
 ![Backend application startup](../images/bookreview-backend-startup.png)
 
-7. Open a second SSH session on the App EC2 instance and test the backend endpoints.
+**Step 7: Test the backend endpoints**
+
+Open a second SSH session on the App EC2 instance and run:
 
    ```bash
    curl -i http://localhost:3001/
@@ -754,27 +756,32 @@ This step checks the frontend configuration. Verify that the API responds at run
 
 ### 7.6 Install Node.js and frontend dependencies
 
-1. **Check the Node.js version requirement:** Use the application's package configuration and any `.nvmrc` or `engines` declaration to determine the appropriate version.
-2. **Install the required Node.js LTS version.**
+**Step 1: Check the Node.js version requirement**
+
+Use the application's package configuration and any `.nvmrc` or `engines` declaration to determine the appropriate version.
+
+**Step 2: Install the required Node.js LTS version**
 
 ```bash
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs
 ```
-3. **Verify the installation:**
+**Step 3: Verify the installation**
 
 ```bash
 node --version
 npm --version
 ```
 
-1. **Navigate to the frontend directory:**
+**Step 4: Navigate to the frontend directory**
 
 ```bash
 cd ~/book-review-app/frontend
 ```
 
-5. **Install frontend dependencies:** If the repository contains `package-lock.json`, run:
+**Step 5: Install frontend dependencies**
+
+If the repository contains `package-lock.json`, run:
 
 ```bash
 npm ci
