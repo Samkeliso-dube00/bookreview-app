@@ -85,6 +85,7 @@ The implementation is documented in the repository.
 - [Application Documentation](APPLICATION_README.md)
 - [Manual AWS Deployment Guide](docs/deployment/MANUAL-DEPLOYMENT.md)
 - [Deployment Screenshots](docs/images/)
+- [Common Deployment Issues and Troubleshooting Guide](docs/troubleshooting/COMMON-DEPLOYMENT-ISSUES.md)
 - [Troubleshooting Log](docs/troubleshooting/troubleshooting.md)
 
 The deployment guide contains the procedure and supporting technical details for the manual AWS stage.
