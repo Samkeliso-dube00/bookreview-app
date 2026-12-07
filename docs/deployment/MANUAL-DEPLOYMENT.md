@@ -45,20 +45,6 @@
 - The frontend dependency audit reported two moderate vulnerabilities through Sequelize's dependency on `uuid`. A forced update was not applied to avoid a breaking change.
 - Traffic is HTTP only. No TLS.
 
-### Current deployment status
-
-| Workstream | Status | Evidence or remaining work |
-|---|---|---|
-| VPC, subnets, gateways and routes | Complete | AWS console screenshots are included below and in the deployment sections. |
-| Security group creation | Complete | The groups exist; inbound rule review is complete. |
-| RDS database and read replica | Deployed; configuration check (Available) | Both are available and the App instance connected to RDS. Verify the settings noted in Section 4.1. |
-| Bastion access and private App instance | Complete | Bastion and App instance screenshots are available; the App instance has no public IPv4 address. |
-| Backend deployment and database-backed API | Complete | Startup, PM2, RDS connectivity and `/api/books` responses are evidenced. |
-| Internal ALB and App target | Complete | The ALB is Active and the App target is healthy. |
-| Web tier, frontend build and Nginx | Complete | The production build, PM2 process, Nginx validation and API proxy response are evidenced. |
-| Public ALB and homepage | Complete | The public ALB is Active, its Web target is healthy, and the page displays books. |
-| Cleanup and teardown | Complete | Resources are deleted. |
-
 ---
 
 ## 🏗️ 2. Architecture Design
@@ -69,16 +55,18 @@
 
 ![Book Review AWS architecture overview](../images/book-review-aws-overview-.png)
 
-### Tiers
+---
 
-| Tier | Components | Reachable from |
-|---|---|---|
-| Web | Nginx, Next.js | Public ALB only (port 80) |
-| Application | Express, PM2 | Internal ALB only (port 3001) |
-| Database | RDS MySQL, Multi-AZ, read replica | Application tier only (port 3306) |
-| Access | Bastion host | Administrator's IP only (port 22) |
+### Components and services
 
-The read replica is provisioned for read scaling. The application does not send reads to it.
+| Component | Infrastructure & Services |
+|---|---|
+| Web tier | Web EC2, Nginx, Next.js |
+| Application tier | Private App EC2, Express, PM2 |
+| Database tier | Amazon RDS for MySQL, Multi-AZ, read replica |
+| Administrative access | Bastion EC2 |
+
+>The read replica is provisioned for read scaling. The application does not send reads to it.
 
 ### 🌐 Network design
 
@@ -96,32 +84,38 @@ The read replica is provisioned for read scaling. The application does not send 
 | `bookreview-db-a` | `10.0.21.0/24` | `us-east-1a` | Private | `bookreview-private-db-rt` |
 | `bookreview-db-b` | `10.0.22.0/24` | `us-east-1b` | Private | `bookreview-private-db-rt` |
 
-Auto-assign public IPv4 is off on every subnet. Only the Web instance and the bastion receive a public IP, set per instance at launch.
+>Auto-assign public IPv4 is off on every subnet. Only the Web instance and the bastion receive a public IP, set per instance at launch.
 
-| Route table | Routes |
-|---|---|
-| `bookreview-public-rt` | `0.0.0.0/0` → `bookreview-igw` |
-| `bookreview-private-app-rt` | `0.0.0.0/0` → `bookreview-nat` |
-| `bookreview-private-db-rt` | Local only. No internet route. |
+#### Route Tables
 
-| Security group | Inbound | Source |
+| Route table | Destination | Target |
 |---|---|---|
-| `bookreview-alb-public-sg` | TCP 80 | `0.0.0.0/0` |
-| `bookreview-web-sg` | TCP 80 | `bookreview-alb-public-sg` |
-| `bookreview-web-sg` | TCP 22 | `bookreview-bastion-sg` |
-| `bookreview-alb-internal-sg` | TCP 3001 | `bookreview-web-sg` |
-| `bookreview-app-sg` | TCP 3001 | `bookreview-alb-internal-sg` |
-| `bookreview-app-sg` | TCP 22 | `bookreview-bastion-sg` |
-| `bookreview-db-sg` | TCP 3306 | `bookreview-app-sg` |
-| `bookreview-bastion-sg` | TCP 22 | Administrator's IP, `x.x.x.x/32` |
+| `bookreview-public-rt` | `10.0.0.0/16` | local |
+| `bookreview-public-rt` | `0.0.0.0/0` | `bookreview-igw` |
+| `bookreview-private-app-rt` | `10.0.0.0/16` | local |
+| `bookreview-private-app-rt` | `0.0.0.0/0` | `bookreview-nat` |
+| `bookreview-private-db-rt` | `10.0.0.0/16` | local |
 
-Every tier-to-tier rule uses a security group as its source, not an IP address.
+#### Security Groups
+
+| Security Group | Port | Source |
+|---|---|---|
+| `bookreview-alb-public-sg` | 80 | `0.0.0.0/0` |
+| `bookreview-web-sg` | 80 | `bookreview-alb-public-sg` |
+| `bookreview-web-sg` | 22 | `bookreview-bastion-sg` |
+| `bookreview-alb-internal-sg` | 3001 | `bookreview-web-sg` |
+| `bookreview-app-sg` | 3001 | `bookreview-alb-internal-sg` |
+| `bookreview-app-sg` | 22 | `bookreview-bastion-sg` |
+| `bookreview-db-sg` | 3306 | `bookreview-app-sg` |
+| `bookreview-bastion-sg` | 22 | Administrator's IP, `x.x.x.x/32` |
+
+>Every tier-to-tier rule uses a security group as its source, not an IP address.
 
 ### Traffic flow
 
 1. A user opens the public ALB on port 80.
 2. The ALB forwards the request to Nginx on the Web instance.
-3. Nginx serves pages from Next.js on port 3000.
+3. Nginx forwards frontend requests to the Next.js application running on port 3000.
 4. Nginx forwards `/api/` requests to the internal ALB on port 3001.
 5. The internal ALB forwards to Express on the App instance, port 3001.
 6. Express queries RDS MySQL on port 3306.
@@ -167,7 +161,7 @@ Every tier-to-tier rule uses a security group as its source, not an IP address.
    - Elastic IP allocation: **Allocate Elastic IP**, which creates the address for the gateway
 2. Wait until the state is **Available**.
 
-Do not allocate a separate Elastic IP first. The NAT Gateway creates its own, and an extra unattached address is billed.
+>During NAT Gateway creation, allocate a new Elastic IP or select an existing available one. Avoid creating an extra Elastic IP that you do not need, as it may incur additional charges.
 
 ![BookReview NAT Gateway](../images/bookreview-nat-gateway.png)
 
@@ -185,13 +179,21 @@ Do not allocate a separate Elastic IP first. The NAT Gateway creates its own, an
 
 ![BookReview Private DB Route Table](../images/bookreview-private-db-rt.png)
 
-### 3.6 Security groups
+### 3.6 Security Groups
 
-1. Open **EC2 → Security Groups** and create the groups listed in Section 2, in `bookreview-vpc`.
-2. Add the inbound rules from Section 2. Add the port 22 rules after the bastion exists (Section 5).
-3. Confirm only `bookreview-alb-public-sg` accepts `0.0.0.0/0`.
+1. Open **EC2 → Security Groups → Create security group**.
+2. Create the following five security groups within `bookreview-vpc`:
+   - `bookreview-alb-public-sg`
+   - `bookreview-web-sg`
+   - `bookreview-alb-internal-sg`
+   - `bookreview-app-sg`
+   - `bookreview-db-sg`
+3. Configure their inbound application traffic rules as listed in **Section 2**, excluding the SSH rules.
+4. Confirm that only `bookreview-alb-public-sg` allows inbound traffic from `0.0.0.0/0`.
 
-**Expected result:** Five tier groups and the bastion group exist, each with only its planned rules.
+The Bastion security group and associated SSH rules will be configured in **Section 5.1**.
+
+**Expected result:** Five security groups are created with their respective inbound rules.
 
 ![BookReview Security Groups](../images/bookreview-security-groups.png)
 
@@ -199,32 +201,46 @@ Do not allocate a separate Elastic IP first. The NAT Gateway creates its own, an
 
 ## 🗄️ 4. Database Deployment
 
-### 4.1 Intended database settings
+### 4.1 Deployed Database Configuration
 
-| Setting | Value |
-|---|---|
-| Engine | MySQL 8.4 |
-| Instance class | `db.t3.micro` |
-| Deployment | Multi-AZ DB instance (primary in `us-east-1a`, standby in `us-east-1b`) |
-| Storage | gp3, 20 GiB, storage autoscaling off |
-| Public access | No |
-| Initial database | `book_review_db` |
-| Backups | Retention 1 day |
-| Encryption | On, default `aws/rds` key |
-| Credentials | Self managed master account (`admin`) |
-| Intended read replica | `bookreview-db-replica`, single-AZ, `us-east-1b` |
+| Setting                        | Configuration           |
+| ------------------------------ | ----------------------- |
+| DB instance identifier         | `bookreview-db`         |
+| Engine                         | MySQL 8.4.11            |
+| Instance class                 | `db.t3.micro`           |
+| Deployment type                | Multi-AZ DB instance    |
+| Primary Availability Zone      | `us-east-1a`            |
+| Storage                        | gp3, 20 GiB             |
+| Storage autoscaling            | Disabled                |
+| Public access                  | No                      |
+| Initial database               | `book_review_db`        |
+| Backup retention               | 1 day                   |
+| Encryption at rest             | Disabled                |
+| Master username                | `admin`                 |
+| Credential management          | Self-managed            |
+| DB subnet group                | `bookreview-db-subnets` |
+| VPC                            | `bookreview-vpc`        |
+| Security group                 | `bookreview-db-sg`      |
+| Read replica identifier        | `bookreview-db-replica` |
+| Read replica Availability Zone | `us-east-1a`            |
 
-**Observed configuration:** The captured RDS console shows encryption disabled and lists the replica in `us-east-1a`. During creation, `us-east-1b` was not offered as an available AZ selection. Confirm the replica's current AZ in RDS and enable encryption if it remains disabled before considering the database configuration fully validated.
+>Public accessibility, credential management, VPC association and security group association were not independently verified from the available screenshots.
 
 ### 4.2 Procedure
 
 1. Open **RDS → Subnet groups → Create DB subnet group**: name `bookreview-db-subnets`, VPC `bookreview-vpc`, subnets `bookreview-db-a` and `bookreview-db-b`.
+
+   **Expected result:** The `bookreview-db-subnets` group includes `bookreview-db-a` and `bookreview-db-b`.
+
+   ![BookReview DB subnet group](../images/bookreview-db-subnet-group.png)
+
 2. Open **RDS → Databases → Create database**, and choose **Full configuration** and **MySQL**.
 3. Apply the settings in Section 4.1. Use the **Dev/Test** template and the **Multi-AZ DB instance deployment (2 instances)** option.
 4. Set the security group to `bookreview-db-sg` and the subnet group to `bookreview-db-subnets`.
 5. Store the master password in a password manager. Do not record it in this document.
 6. Create the database and wait until it is **Available**. Multi-AZ provisioning can take 10 to 20 minutes.
-7. Tick the primary, then choose **Actions → Create read replica**. Name it `bookreview-db-replica` and set the deployment to **Single-AZ**. The intended AZ is `us-east-1b`; if AWS does not offer it, select an available AZ and verify the created replica's AZ in RDS.
+7. Select the primary, then choose **Actions → Create read replica**. Name it `bookreview-db-replica` and set the deployment to **Single-AZ**. The intended AZ is `us-east-1b`; however the replica was deployed in the us-east-1a.
+8. Encryption at rest was disabled during the manual deployment. Future deployments should enable encryption using AWS KMS to improve data security.
 
 **Note:** Keep backup retention at 1 day or more. A read replica cannot be created from a source with backups off.
 
@@ -270,7 +286,10 @@ From the local laptop terminal, navigate to the directory containing `bookreview
 
 In this deployment, the key is stored in `~/Downloads`.
 
-Run:
+```bash
+cd ~/Downloads
+```
+Copy the private key to the Bastion instance:
 
 ```bash
 scp -i bookreview-key.pem bookreview-key.pem ubuntu@<BASTION_PUBLIC_IP>:~/
@@ -286,9 +305,9 @@ From the local laptop terminal, run:
 ssh -i bookreview-key.pem ubuntu@<BASTION_PUBLIC_IP>
 ```
 
-You should now be connected to the Bastion EC2 instance.
+> You should now be connected to the Bastion EC2 instance.
 
-**Step 3: Secure the copied SSH key**
+**Step 3: Restrict the copied SSH key permissions**
 
 Once connected to the Bastion, restrict access to the copied private key:
 
@@ -298,7 +317,7 @@ chmod 400 bookreview-key.pem
 
 **Step 4: Connect to the private App instance**
 
-From the Bastion terminal, connect to the App instance using its private IPv4 address:
+From the Bastion terminal, establish an SSH connection to the App instance:
 
 ```bash
 ssh -i bookreview-key.pem ubuntu@<APP_PRIVATE_IP>
@@ -317,23 +336,14 @@ hostname -I
 
 Confirm that the private IP matches the address recorded for `bookreview-app`.
 
-**Step 6: Remove the temporary SSH key from the Bastion**
+>Expected result: The App instance is successfully accessed though the Bastion host and is ready for the backend deployment
 
-After confirming access to the App instance, exit back to the Bastion:
+**Security Note:** During this manual deployment, the SSH private key was copied to the Bastion host and reatined throughout the deployment .For improved security, future deployments should use SSH ProxyJump to avoid transferring private keys to remote instances.
 
-```bash
-exit
-```
-
-Remove the temporarily copied private key:
-
-```bash
-rm -f bookreview-key.pem
-```
-
-The local copy of `bookreview-key.pem` remains on your laptop for subsequent SSH access.
 
 ### 5.4 Backend Deployment
+
+From the App EC2 instance terminal, update the package lists, install Git and the MySQL client, and clone the upstream application repository.
 
 **Step 1: Install the tools and clone the repository**
 
@@ -354,6 +364,10 @@ ls
 cat package.json
 ```
 
+> Reviewing ```package.json``` helps identify the backend dependencies, available npm scripts and Node.js version requirements, if specified.
+
+![Backend package.json configuration](../images/bookreview-package.json-backend.png)
+
 Inspect the source directory to identify the application startup file:
 
 ```bash
@@ -361,10 +375,18 @@ cd src
 ls
 ```
 
+> Inspecting the source directory helps identify the application entry point and understand the backend structure before deployment.
+
 **Step 3: Install Node.js and backend dependencies**
 
 Install Node.js LTS.
 
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+```
+
+Verify installation:
 ```bash
 node --version
 npm --version
@@ -376,6 +398,7 @@ Return to the backend directory and install the dependencies:
 cd ~/book-review-app/backend
 npm ci
 ```
+> The npm ci command installs the exact dependency versions recorded in package-lock.json, ensuring consistent and reproducible deployments without modifying the lock file.
 
 **Step 4: Test the RDS connection**
 
@@ -384,13 +407,10 @@ Before configuring or starting the backend, independently verify that the App EC
 Connect using the RDS endpoint:
 
 ```bash
-mysql -h <RDS_ENDPOINT> \
--P 3306 \
--u admin \
--p
+mysql -h <RDS_ENDPOINT>  -P 3306 -u admin  -p
 ```
 
-Enter the RDS master password when prompted.
+> Enter the RDS master password when prompted.
 
 After connecting, list the available databases:
 
@@ -398,23 +418,16 @@ After connecting, list the available databases:
 SHOW DATABASES;
 ```
 
-Check whether `book_review_db` exists.
-
-If it does not exist, create it:
+If `book_review_db` does not exist, create it:
 
 ```sql
 CREATE DATABASE book_review_db;
 ```
 
-Verify the database:
+Verify the database again and exit:
 
 ```sql
 SHOW DATABASES;
-```
-
-Exit the MySQL client:
-
-```sql
 exit
 ```
 
@@ -422,7 +435,7 @@ exit
 
 ![Successful RDS connection and database verification](../images/bookreview-rds-connection.png)
 
-> If the connection fails, use the [troubleshooting guide](../troubleshooting/troubleshooting.md) before proceeding.
+> If the connection fails, use the [Common Deployment Issues and Troubleshooting Guide](../troubleshooting/COMMON-DEPLOYMENT-ISSUES.md) before proceeding.
 
 **Step 5: Configure backend environment variables**
 
@@ -451,11 +464,12 @@ JWT_SECRET=<LONG_RANDOM_STRING>
 ALLOWED_ORIGINS=<FRONTEND_ORIGIN>,http://localhost:3000
 ```
 
-Generate a secure JWT secret:
+From a seperate terminal on the App instance generate a secure JWT secret:
 
 ```bash
 openssl rand -hex 32
 ```
+> Replace <LONG_RANDOM_STRING> with the generated value in the `.env` file
 
 Save the file and verify that it exists without displaying its secret values:
 
@@ -463,7 +477,7 @@ Save the file and verify that it exists without displaying its secret values:
 ls -l .env
 ```
 
-Do not commit `.env` to GitHub or include its contents in screenshots.
+**Security Note:** Do not commit `.env` to GitHub or include its contents in screenshots.
 
 **Step 6: Start the backend application**
 
@@ -473,34 +487,45 @@ Start the application in the foreground:
 node src/server.js
 ```
 
-Confirm that the startup output shows the expected services.
+> Verify that the application startup output confirms the following:
 
-Check whether:
-- The database connection succeeds.
-- Database synchronization completes.
+- Successful database connection.
+- Successful database synchronization .
 - Sample data is inserted, if the tables are empty.
-- The Express server starts successfully.
+- The Express server running on port 3001.
 
-Resolve any startup errors before continuing.
-
-Keep the terminal session running for the initial application tests.
-
-The output should show the database connected and `Server running on port 3001`.
+> Keep the terminal session running for the initial application tests.
 
 ![Backend application startup](../images/bookreview-backend-startup.png)
 
-7. From a second session, test both endpoints, then stop with `Ctrl+C`.
+7. Open a second SSH session on the App EC2 instance and test the backend endpoints.
 
    ```bash
    curl -i http://localhost:3001/
    curl -i http://localhost:3001/api/books
    ```
+> **Expected result:** Both endpoints should return HTTP 200 Ok, and /api/books return book data in JSON format
 
-8. Run the backend under PM2, from the `backend` folder:
+   ![Backend curl endpoint tests](../images/bookreview-backend-curl-tests.png)
+
+> After successful testing , return to the original terminal and stop the foreground application using `Ctrl+C`
+
+
+To keep the backend application running after the SSH session is closed, use PM2 as a process manager. PM2 runs the application in the background and automatically restarts it if it crashes.
+
+**1. Installation and startup**
+
+> Install PM2 globally using npm and start the backend application under PM2:
 
    ```bash
    sudo npm install -g pm2
    pm2 start src/server.js --name bookreview-backend
+   ```
+**2. Process persistence**
+
+>Save the current PM2 process list and configure PM2 to start automatically when EC2 instance reboots
+
+   ```bash
    pm2 save
    pm2 startup
    ```
@@ -509,20 +534,30 @@ The output should show the database connected and `Server running on port 3001`.
 
 **Expected result:** `pm2 status` shows `bookreview-backend` online, and `/api/books` returns data from RDS.
 
+
 ![PM2 backend process status](../images/bookreview-pm2-process.png)
 
 ---
 
 ## ⚖️ 6. Internal Load Balancer Configuration
 
-The Internal Application Load Balancer provides a single point of access to the backend application tier, routing application traffic from the Web Tier to the registered application instances.
+The internal load balancer (ALB) provides a private entry point to the App tier, routing API requests from the Web tier to the registered backend application instances without exposing the backend directly to the internet.
 
 ### 6.1 Internal ALB (App tier)
 
-1. **EC2 → Target Groups → Create target group:** Instances, `bookreview-app-tg`, HTTP port `3001`, VPC `bookreview-vpc`, health check path `/`. Register `bookreview-app`.
+1. **EC2 → Target Groups → Create target group:** Instances, `bookreview-app-tg`, HTTP port `3001`, VPC `bookreview-vpc`, health check path `/`. Register `bookreview-app` instance on port `3001` select **Include as pending below** and create the target group.
+
+**Expected result:** The target group is created succesfully with the backend EC2 instance registered.
+
+![Internal ALB target group](../images/bookreview-app-tg.png)
+
 2. **EC2 → Load Balancers → Create load balancer → Application:** `bookreview-internal-alb`, scheme **Internal**, subnets `bookreview-app-a` and `bookreview-app-b`, security group `bookreview-alb-internal-sg`.
 3. Add an HTTP listener on port `3001` forwarding to `bookreview-app-tg`.
-4. Wait until the ALB is **Active** and the target is **healthy**. Use the ALB DNS name in the Nginx configuration in the Web Tier deployment.
+4. Wait until the internal ALB reaches the **Active** state and the registered targets become healthy. Record the ALB DNS name for use during the Nginx configuration in the Web tier deployment.
+
+**Expected result:** The internal ALB is successfully provisioned and reaches the **Active** state.
+
+![Internal ALB](../images/bookreview-internal-alb.png)
 
 ---
 
@@ -530,7 +565,7 @@ The Internal Application Load Balancer provides a single point of access to the 
 
 The Web tier hosts the frontend application and Nginx reverse proxy. It receives HTTP traffic from the public Application Load Balancer, serves the frontend application and forwards API requests to the internal Application Load Balancer.
 
-### 7.1 Web instance
+### 7.1 Launch and Connect to the Web instance
 
 1. **Launch EC2 instance:** Name `bookreview-web`, Ubuntu Server, `t3.micro`, key pair `bookreview-key`, subnet `bookreview-web-a`, auto-assign public IP enabled, security group `bookreview-web-sg`.
 2. **Connect to the Web instance:** Connect through the Bastion using the Web instance's private IP, following Section 5.3.
@@ -650,7 +685,7 @@ Inspect the API configuration:
 cat src/services/api.js
 ```
 
-Confirm that the frontend uses `NEXT_PUBLIC_API_URL` to construct its API requests.
+Confirm that the frontend uses `NEXT_PUBLIC_API_URL` to construct its API requests. The `src/services/api.js` helper appends endpoint paths such as `/books` and `/reviews` to this base URL.
 
 **Step 2: Create the production environment file**
 
@@ -668,10 +703,37 @@ NEXT_PUBLIC_API_URL=/api
 
 Save the file and exit.
 
-**Step 3: Verify the environment file**
+**Step 3: Correct the homepage API request**
+
+The upstream homepage request in `src/app/page.js` appends `/api/books` directly to `NEXT_PUBLIC_API_URL`. Since the production value already includes `/api`, this creates the invalid path `/api/api/books`.
+
+Open the homepage source:
+
+```bash
+nano src/app/page.js
+```
+
+Change:
+
+```javascript
+axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/books`)
+```
+
+To:
+
+```javascript
+axios.get(`${process.env.NEXT_PUBLIC_API_URL}/books`)
+```
+
+Save the file. Keep the `/api` prefix in `.env.production`; remove it only from the homepage request path. The authentication, book and review requests in `src/services/api.js` already append paths without a redundant `/api` prefix.
+
+![Corrected homepage API request using /books](../images/bookreview-axios-corrected.png)
+
+**Step 4: Verify the configuration**
 
 ```bash
 cat .env.production
+grep -n 'axios.get' src/app/page.js
 ```
 
 Expected result:
@@ -681,6 +743,10 @@ NEXT_PUBLIC_API_URL=/api
 ```
 
 The relative `/api` path ensures that browser requests use the same host as the frontend. Nginx will subsequently forward these requests to the internal ALB.
+
+Confirm the homepage request ends in `/books`, so it resolves to `/api/books` with the production environment value. Complete these changes before running `npm run build` in Section 7.7.
+
+This step checks the frontend configuration. Verify that the API responds at runtime in Section 7.9.
 
 **Important:** Do not put the internal ALB DNS name or a hardcoded public ALB DNS name in this variable. The public ALB is created later in Section 8.
 
@@ -769,9 +835,37 @@ Nginx will serve as the entry point for requests reaching the Web EC2 instance.
 sudo nano /etc/nginx/sites-available/bookreview
 ```
 
-2. Configure Nginx to:
-   - Forward normal web requests to the Next.js application on port `3000`.
-   - Forward `/api/` requests to the internal ALB DNS name on port `3001`.
+2. Add this server configuration. Replace `<INTERNAL-ALB-DNS>` with the DNS name recorded for `bookreview-internal-alb` in Section 6.1:
+
+```nginx
+server {
+    listen 80;
+    server_name _;
+
+    location /api/ {
+        proxy_pass http://<INTERNAL-ALB-DNS>:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+>This configuration forwards frontend requests to the Next.js application on port `3000` and `/api/` requests to the internal ALB on port `3001`.
+
+Save the file and exit Nano.
+
 3. Enable the site configuration:
 
 ```bash
@@ -822,6 +916,8 @@ curl -I http://localhost/
 curl -i http://localhost/api/books
 ```
 
+Run this on the Web instance. Expect `HTTP/1.1 200 OK` and a JSON response containing the book data. If the request fails or returns an unexpected response, use the [Common Deployment Issues and Troubleshooting Guide](../troubleshooting/COMMON-DEPLOYMENT-ISSUES.md), especially Sections 9 and 10.
+
 3. **Verify the frontend process:**
 
 ```bash
@@ -840,6 +936,8 @@ Expected result:
 - The backend returns the expected book data.
 - Nginx and the frontend process remain operational.
 
+If the frontend or API checks fail, follow the [Common Deployment Issues and Troubleshooting Guide](../troubleshooting/COMMON-DEPLOYMENT-ISSUES.md). For issues actually encountered and resolved during this deployment, see the [Deployment Troubleshooting Log](../troubleshooting/troubleshooting.md).
+
 The Web tier is ready for integration with the public Application Load Balancer in Section 8.
 
 ![Nginx frontend and API route verification](../images/bookreview-nginx-frontend-api-verification.png)
@@ -852,64 +950,104 @@ The Web tier is ready for integration with the public Application Load Balancer 
 
 ### 8.1 Public ALB (Web tier)
 
-1. **EC2 → Target Groups → Create target group:** Instances, `bookreview-web-tg`, HTTP port `80`, VPC `bookreview-vpc`, health check path `/`. Register `bookreview-web`.
-2. **EC2 → Load Balancers → Create load balancer → Application:** `bookreview-public-alb`, scheme **Internet-facing**, subnets `bookreview-web-a` and `bookreview-web-b`, security group `bookreview-alb-public-sg`.
-3. Add an HTTP listener on port `80` forwarding to `bookreview-web-tg`.
-4. Wait until the ALB is **Active** and the target is **healthy**.
+#### Step 1: Create the target group
 
-Open the public ALB with `http://`, not `https://`. The listener is HTTP only.
+In **EC2 → Target Groups → Create target group**, create `bookreview-web-tg` with target type **Instances**, protocol **HTTP**, port `80`, VPC `bookreview-vpc`, and health check path `/`. Register the `bookreview-web` instance.
 
-![Book Review application successfully loading through the public Application Load Balancer](../images/bookreview-public-alb-books-displayed.png)
+![Healthy Web instance registered in the target group](../images/bookreview-frontend-target-group.png)
+
+#### Step 2: Create the public Application Load Balancer
+
+In **EC2 → Load Balancers → Create load balancer → Application**, create `bookreview-public-alb` with scheme **Internet-facing**, subnets `bookreview-web-a` and `bookreview-web-b`, and security group `bookreview-alb-public-sg`. Add an HTTP listener on port `80` forwarding to `bookreview-web-tg`.
+
+**Expected result:** The public ALB reaches the **Active** state, and the registered Web instance reports **Healthy** in `bookreview-web-tg`.
+
+![Public ALB active with its DNS name and HTTP listener](../images/bookreview-public-alb.png)
+
+
+
+#### Step 3: Verify application accessibility in Safari
+
+In **EC2 → Load Balancers → bookreview-public-alb**, copy the DNS name. Open Safari and navigate to `http://<PUBLIC-ALB-DNS-NAME>`. Use `http://` because the listener is configured for HTTP only.
+
+Verify that the homepage loads and displays the book data.
+
+**Expected result:** The Book Review application is accessible through the public ALB, and book data is retrieved from the backend.
+
+![Book Review application and book data displayed through the public ALB in a browser](../images/bookreview-public-alb-books-displayed.png)
 
 ---
 
 ## 🧪 9. Testing and Validation
 
-The results below reflect the deployment evidence currently available in the repository.
+Evidence labels distinguish results visible in repository screenshots from results confirmed during the manual deployment and recorded in its notes.
 
-| # | Test | Expected result | Status |
-|---|---|---|---|
-| 1 | Open the public ALB homepage | Homepage loads | Complete |
-| 2 | Request `/api/books` through the public ALB | HTTP 200 with JSON | Complete |
-| 3 | Check `bookreview-web-tg` | Web target healthy | Complete |
-| 4 | Check `bookreview-app-tg` | App target healthy | Complete |
-| 5 | Request `/api/books` through the internal ALB | HTTP 200 with data | Complete |
-| 6 | Confirm the backend reads from RDS | Data from `book_review_db` | Complete |
-| 7 | Confirm App and RDS have no public access | No public IP, not publicly accessible | Pending |
-| 8 | Register a user | Registration succeeds | Pending |
-| 9 | Log in | Login succeeds | Pending |
-| 10 | Open a book and its reviews | Details and reviews load | Pending |
-| 11 | Submit a review | Review is saved and shown | Pending |
-| 12 | Review security group rules | Only the rules in Section 2 | Pending |
+| # | Validation | Result | Evidence | Status |
+|---|---|---|---|---|
+| 1 | Open the application through the public ALB | Homepage displays book data | Screenshot: [public ALB application](../images/bookreview-public-alb-books-displayed.png) | Complete |
+| 2 | Request `/api/books` through the public ALB | HTTP 200 with book data | Deployment record: [public ALB API verification](../troubleshooting/troubleshooting.md#t-04-books-not-displaying-through-the-public-alb) | Complete |
+| 3 | Check `bookreview-web-tg` | Web target is healthy | Screenshot: [healthy Web target](../images/bookreview-frontend-target-group.png) | Complete |
+| 4 | Check `bookreview-app-tg` | App target is healthy | Screenshot: [healthy App target](../images/bookreview-app-tg.png) | Complete |
+| 5 | Request `/api/books` through the internal ALB | HTTP 200 with book data | Confirmed during manual deployment | Complete |
+| 6 | Verify backend connectivity to RDS | Backend returns records from `book_review_db` | Screenshots: [RDS connection](../images/bookreview-rds-connection.png), [backend API response](../images/bookreview-backend-curl-tests.png) | Complete |
+| 7 | Check App and RDS public accessibility | App has no public IP; RDS is not publicly accessible | Screenshot: [App instance has no public IP](../images/bookreview-app-ec2.png); RDS setting confirmed during deployment | Complete |
+| 8 | Register a user through the application | Registration succeeds | Screenshot: [registration success](../images/bookreview-registration-success.png) | Complete |
 
-**Acceptance:** Tests 1 to 6 are complete. Finish tests 7 to 12 and teardown before considering the deployment complete.
+**Validation summary:** The deployment confirms successful infrastructure setup, public frontend access, backend API connectivity, RDS integration, and user registration. Evidence is identified above as screenshot-verified or confirmed during the manual deployment; no other application functionality is claimed as validated.
 
 ---
 
 ## 🔧 10. Troubleshooting
 
-See the [troubleshooting guide](../troubleshooting/troubleshooting.md) for documented deployment issues and resolutions.
+### 10.1 Common Deployment Issues
+
+For potential deployment errors, diagnostic commands and recommended resolutions, refer to the [Common Deployment Issues and Troubleshooting Guide](../troubleshooting/COMMON-DEPLOYMENT-ISSUES.md).
+
+### 10.2 Issues Encountered During Deployment
+
+For actual issues encountered during the manual deployment, including root cause analysis, investigation and implemented resolutions, refer to the [Deployment Troubleshooting Log](../troubleshooting/troubleshooting.md).
 
 ---
 
 ## 🧹 11. Cleanup and Teardown
 
-Delete in dependency order. Terminate, do not stop, the instances.
+The listed project resources have been deleted. The table records the completed teardown.
 
-1. Turn off deletion protection on `bookreview-db` and `bookreview-db-replica`. Delete the replica, then the primary, without a final snapshot.
-2. Delete `bookreview-public-alb` and `bookreview-internal-alb`.
-3. Delete `bookreview-web-tg` and `bookreview-app-tg`.
-4. Terminate `bookreview-web`, `bookreview-app` and `bookreview-bastion`.
-5. Delete `bookreview-nat`, wait for **Deleted**, and confirm its Elastic IP is released.
-6. Delete the DB subnet group `bookreview-db-subnets`.
-7. Delete the security groups, starting with `bookreview-bastion-sg`.
-8. Disassociate the subnets from the three route tables, then delete the route tables.
-9. Delete the six subnets.
-10. Detach and delete `bookreview-igw`, then delete `bookreview-vpc`.
-11. Delete the key pairs. Keep the `.pem` files on your machine until the evidence is saved.
-12. Check **Billing → Bills** and the EC2, RDS and VPC consoles for anything left.
+| Step | Resource | Action and dependency | Done |
+|---:|---|---|:---:|
+| 1 | `bookreview-db-replica` | Turn off deletion protection if enabled, then delete the replica before the primary. | ✅ |
+| 2 | `bookreview-db` | Turn off deletion protection if enabled. For this lab, choose **Skip final snapshot** and delete the Multi-AZ primary. | ✅ |
+| 3 | `bookreview-public-alb` | Delete before `bookreview-web-tg`. | ✅ |
+| 4 | `bookreview-internal-alb` | Delete before `bookreview-app-tg`. | ✅ |
+| 5 | `bookreview-web-tg` | Delete after the public ALB. | ✅ |
+| 6 | `bookreview-app-tg` | Delete after the internal ALB. | ✅ |
+| 7 | `bookreview-web` | Terminate the EC2 instance; do not stop it. | ✅ |
+| 8 | `bookreview-app` | Terminate the EC2 instance; do not stop it. | ✅ |
+| 9 | `bookreview-bastion` | Terminate the EC2 instance; do not stop it. | ✅ |
+| 10 | `bookreview-nat` | Remove the `0.0.0.0/0` route to the NAT Gateway from `bookreview-private-app-rt`, then delete the NAT Gateway and wait until its status is **Deleted**. | ✅ |
+| 11 | NAT Elastic IP | Release the Elastic IP associated with `bookreview-nat` after the NAT Gateway is deleted. Check for other unattached Elastic IPs; release only ones belonging to this project. | ✅ |
+| 12 | `bookreview-db-subnets` | Delete the DB subnet group after both RDS instances are gone. | ✅ |
+| 13 | `bookreview-db-sg` | Delete first among the security groups; it contains a rule referencing `bookreview-app-sg`. | ✅ |
+| 14 | `bookreview-app-sg` | Delete after the DB security group; it contains rules referencing the internal ALB and Bastion security groups. | ✅ |
+| 15 | `bookreview-alb-internal-sg` | Delete after the App security group; it contains a rule referencing `bookreview-web-sg`. | ✅ |
+| 16 | `bookreview-web-sg` | Delete after the internal ALB security group; it contains rules referencing the public ALB and Bastion security groups. | ✅ |
+| 17 | `bookreview-alb-public-sg` | Delete after the Web security group. | ✅ |
+| 18 | `bookreview-bastion-sg` | Delete after the App and Web security groups. | ✅ |
+| 19 | `bookreview-public-rt` | Disassociate `bookreview-web-a` and `bookreview-web-b`, then delete the route table. | ✅ |
+| 20 | `bookreview-private-app-rt` | Disassociate `bookreview-app-a` and `bookreview-app-b`, then delete the route table. | ✅ |
+| 21 | `bookreview-private-db-rt` | Disassociate `bookreview-db-a` and `bookreview-db-b`, then delete the route table. | ✅ |
+| 22 | Six project subnets | Delete `bookreview-web-a`, `bookreview-web-b`, `bookreview-app-a`, `bookreview-app-b`, `bookreview-db-a` and `bookreview-db-b` after the EC2 instances, RDS instances, ALBs and route table associations are gone. | ✅ |
+| 23 | `bookreview-igw` | Detach it from `bookreview-vpc`, then delete it. | ✅ |
+| 24 | `bookreview-vpc` | Delete last among the network resources, after its subnets, route tables, security groups and Internet Gateway are gone. | ✅ |
+| 25 | `bookreview-key` | Delete the key pair from EC2 after saving deployment evidence. Keep the local `.pem` file until evidence is saved. | ✅ |
+| 26 | `bookreview-key-2` | Delete only if this project key pair was created. Keep its local `.pem` file until evidence is saved. | ✅ |
+| 27 | Budget alert | Keep it; it is an account-level setting, not a project build resource. | Keep |
 
-**Expected result:** No resources remain, and the billing view shows no running charges.
+If AWS reports a dependency error, inspect the resource references and clear the remaining dependency before retrying. Do not delete unrelated resources.
+
+**Final check:** The EC2, RDS and VPC project resources have been deleted. Review **Billing → Bills** or Cost Explorer for ongoing usage; billing data can take time to update after deletion.
+
+**Result:** Teardown is complete. The budget alert is retained. Charges already incurred may still appear in billing.
 
 ---
 
