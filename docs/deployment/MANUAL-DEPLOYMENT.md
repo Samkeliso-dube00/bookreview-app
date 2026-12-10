@@ -53,7 +53,7 @@
 
 ### 2.1 Architecture
 
-![Book Review AWS architecture overview](../images/book-review-aws-overview-.png)
+![Book Review AWS architecture overview](../images/manual/book-review-aws-overview-.png)
 
 ---
 
@@ -132,7 +132,7 @@
 
 > **Expected result:** VPC exists with both DNS settings enabled.
 
-![BookReview VPC](../images/bookreview-vpc.png)
+![BookReview VPC](../images/manual/bookreview-vpc.png)
 
 ### 3.2 Subnets
 
@@ -142,14 +142,14 @@
 
 > **Expected result:** Six subnets across two AZs, all with auto-assign public IP off.
 
-![BookReview Subnets](../images/bookreview-subnets.png)
+![BookReview Subnets](../images/manual/bookreview-subnets.png)
 
 ### 3.3 Internet Gateway
 
 1. Open **VPC → Internet Gateways** and create `bookreview-igw`.
 2. Attach it to `bookreview-vpc`.
 
-![BookReview Internet Gateway](../images/bookreview-igw.png)
+![BookReview Internet Gateway](../images/manual/bookreview-igw.png)
 
 ### 3.4 NAT Gateway
 
@@ -163,7 +163,7 @@
 
 >During NAT Gateway creation, allocate a new Elastic IP or select an existing available one. Avoid creating an extra Elastic IP that you do not need, as it may incur additional charges.
 
-![BookReview NAT Gateway](../images/bookreview-nat-gateway.png)
+![BookReview NAT Gateway](../images/manual/bookreview-nat-gateway.png)
 
 ### 3.5 Route tables
 
@@ -173,11 +173,11 @@
 
 > **Expected result:** Web subnets route to the Internet Gateway. App subnets route to the NAT Gateway. DB subnets have only the local route.
 
-![BookReview Public Route Table](../images/bookreview-public-rt.png)
+![BookReview Public Route Table](../images/manual/bookreview-public-rt.png)
 
-![BookReview Private App Route Table](../images/bookreview-private-app-rt.png)
+![BookReview Private App Route Table](../images/manual/bookreview-private-app-rt.png)
 
-![BookReview Private DB Route Table](../images/bookreview-private-db-rt.png)
+![BookReview Private DB Route Table](../images/manual/bookreview-private-db-rt.png)
 
 ### 3.6 Security Groups
 
@@ -195,7 +195,7 @@ The Bastion security group and associated SSH rules will be configured in **Sect
 
 **Expected result:** Five security groups are created with their respective inbound rules.
 
-![BookReview Security Groups](../images/bookreview-security-groups.png)
+![BookReview Security Groups](../images/manual/bookreview-security-groups.png)
 
 ---
 
@@ -232,7 +232,7 @@ The Bastion security group and associated SSH rules will be configured in **Sect
 
    **Expected result:** The `bookreview-db-subnets` group includes `bookreview-db-a` and `bookreview-db-b`.
 
-   ![BookReview DB subnet group](../images/bookreview-db-subnet-group.png)
+   ![BookReview DB subnet group](../images/manual/bookreview-db-subnet-group.png)
 
 2. Open **RDS → Databases → Create database**, and choose **Full configuration** and **MySQL**.
 3. Apply the settings in Section 4.1. Use the **Dev/Test** template and the **Multi-AZ DB instance deployment (2 instances)** option.
@@ -246,7 +246,7 @@ The Bastion security group and associated SSH rules will be configured in **Sect
 
 **Expected result:** The primary is Multi-AZ and Available, the replica is Available, and neither is public.
 
-![BookReview RDS database and read replica](../images/bookreview-database-and-replica.png)
+![BookReview RDS database and read replica](../images/manual/bookreview-database-and-replica.png)
 
 ---
 
@@ -267,14 +267,14 @@ This tier has three parts: the bastion that gives access, the private App instan
    ssh -i bookreview-key.pem ubuntu@<BASTION_PUBLIC_IP>
    ```
 
-![BookReview Bastion EC2 instance](../images/bookreview-bastion-ec2.png)
+![BookReview Bastion EC2 instance](../images/manual/bookreview-bastion-ec2.png)
 
 ### 5.2 App instance deployment
 
 1. Launch `bookreview-app`: Ubuntu, `t3.micro`, key `bookreview-key`, subnet `bookreview-app-a`, **auto-assign public IP disabled**, security group `bookreview-app-sg`.
 2. Record its private IP, which is expected in `10.0.11.x`.
 
-![BookReview App EC2 instance](../images/bookreview-app-ec2.png)
+![BookReview App EC2 instance](../images/manual/bookreview-app-ec2.png)
 
 ### 5.3 Connect to the App Instance
 
@@ -366,7 +366,7 @@ cat package.json
 
 > Reviewing ```package.json``` helps identify the backend dependencies, available npm scripts and Node.js version requirements, if specified.
 
-![Backend package.json configuration](../images/bookreview-package.json-backend.png)
+![Backend package.json configuration](../images/manual/bookreview-package.json-backend.png)
 
 Inspect the source directory to identify the application startup file:
 
@@ -433,7 +433,7 @@ exit
 
 **Expected result:** The App EC2 instance successfully connects to RDS, the credentials are accepted, and `book_review_db` exists.
 
-![Successful RDS connection and database verification](../images/bookreview-rds-connection.png)
+![Successful RDS connection and database verification](../images/manual/bookreview-rds-connection.png)
 
 > If the connection fails, use the [Common Deployment Issues and Troubleshooting Guide](../troubleshooting/COMMON-DEPLOYMENT-ISSUES.md) before proceeding.
 
@@ -496,7 +496,7 @@ node src/server.js
 
 > Keep the terminal session running for the initial application tests.
 
-![Backend application startup](../images/bookreview-backend-startup.png)
+![Backend application startup](../images/manual/bookreview-backend-startup.png)
 
 **Step 7: Test the backend endpoints**
 
@@ -508,7 +508,7 @@ Open a second SSH session on the App EC2 instance and run:
    ```
 > **Expected result:** Both endpoints should return HTTP 200 Ok, and /api/books return book data in JSON format
 
-   ![Backend curl endpoint tests](../images/bookreview-backend-curl-tests.png)
+   ![Backend curl endpoint tests](../images/manual/bookreview-backend-curl-tests.png)
 
 > After successful testing , return to the original terminal and stop the foreground application using `Ctrl+C`
 
@@ -537,7 +537,7 @@ To keep the backend application running after the SSH session is closed, use PM2
 **Expected result:** `pm2 status` shows `bookreview-backend` online, and `/api/books` returns data from RDS.
 
 
-![PM2 backend process status](../images/bookreview-pm2-process.png)
+![PM2 backend process status](../images/manual/bookreview-pm2-process.png)
 
 ---
 
@@ -551,7 +551,7 @@ The internal load balancer (ALB) provides a private entry point to the App tier,
 
 **Expected result:** The target group is created succesfully with the backend EC2 instance registered.
 
-![Internal ALB target group](../images/bookreview-app-tg.png)
+![Internal ALB target group](../images/manual/bookreview-app-tg.png)
 
 2. **EC2 → Load Balancers → Create load balancer → Application:** `bookreview-internal-alb`, scheme **Internal**, subnets `bookreview-app-a` and `bookreview-app-b`, security group `bookreview-alb-internal-sg`.
 3. Add an HTTP listener on port `3001` forwarding to `bookreview-app-tg`.
@@ -559,7 +559,7 @@ The internal load balancer (ALB) provides a private entry point to the App tier,
 
 **Expected result:** The internal ALB is successfully provisioned and reaches the **Active** state.
 
-![Internal ALB](../images/bookreview-internal-alb.png)
+![Internal ALB](../images/manual/bookreview-internal-alb.png)
 
 ---
 
@@ -607,7 +607,7 @@ sudo systemctl status nginx
 
 Expected result: Git and Nginx are installed successfully, and the Nginx service reports `active (running)`.
 
-![Nginx service status on Web EC2](../images/bookreview-nginx-status.png)
+![Nginx service status on Web EC2](../images/manual/bookreview-nginx-status.png)
 
 ### 7.3 Clone the application repository
 
@@ -729,7 +729,7 @@ axios.get(`${process.env.NEXT_PUBLIC_API_URL}/books`)
 
 Save the file. Keep the `/api` prefix in `.env.production`; remove it only from the homepage request path. The authentication, book and review requests in `src/services/api.js` already append paths without a redundant `/api` prefix.
 
-![Corrected homepage API request using /books](../images/bookreview-axios-corrected.png)
+![Corrected homepage API request using /books](../images/manual/bookreview-axios-corrected.png)
 
 **Step 4: Verify the configuration**
 
@@ -800,7 +800,7 @@ npm run build
 
 2. Review the build output and resolve any errors.
 
-![Successful frontend production build](../images/bookreview-frontend-production-build-success.png)
+![Successful frontend production build](../images/manual/bookreview-frontend-production-build-success.png)
 
 3. **Install PM2 if it is not already installed:**
 
@@ -828,7 +828,7 @@ pm2 save
 
 Expected result: The frontend builds successfully and the `bookreview-frontend` process reports `online`.
 
-![Frontend application started with PM2](../images/bookreview-frontend-pm2-start.png)
+![Frontend application started with PM2](../images/manual/bookreview-frontend-pm2-start.png)
 
 
 
@@ -905,7 +905,7 @@ sudo systemctl status nginx
 
 Expected result: Nginx configuration passes validation and the service is running successfully.
 
-![Nginx site enabled and configuration validated](../images/bookreview-nginx-site-enable-validation.png)
+![Nginx site enabled and configuration validated](../images/manual/bookreview-nginx-site-enable-validation.png)
 
 ---
 
@@ -947,7 +947,7 @@ If the frontend or API checks fail, follow the [Common Deployment Issues and Tro
 
 The Web tier is ready for integration with the public Application Load Balancer in Section 8.
 
-![Nginx frontend and API route verification](../images/bookreview-nginx-frontend-api-verification.png)
+![Nginx frontend and API route verification](../images/manual/bookreview-nginx-frontend-api-verification.png)
 
 ---
 
@@ -961,7 +961,7 @@ The Web tier is ready for integration with the public Application Load Balancer 
 
 In **EC2 → Target Groups → Create target group**, create `bookreview-web-tg` with target type **Instances**, protocol **HTTP**, port `80`, VPC `bookreview-vpc`, and health check path `/`. Register the `bookreview-web` instance.
 
-![Healthy Web instance registered in the target group](../images/bookreview-frontend-target-group.png)
+![Healthy Web instance registered in the target group](../images/manual/bookreview-frontend-target-group.png)
 
 #### Step 2: Create the public Application Load Balancer
 
@@ -969,7 +969,7 @@ In **EC2 → Load Balancers → Create load balancer → Application**, create `
 
 **Expected result:** The public ALB reaches the **Active** state, and the registered Web instance reports **Healthy** in `bookreview-web-tg`.
 
-![Public ALB active with its DNS name and HTTP listener](../images/bookreview-public-alb.png)
+![Public ALB active with its DNS name and HTTP listener](../images/manual/bookreview-public-alb.png)
 
 
 
@@ -981,7 +981,7 @@ Verify that the homepage loads and displays the book data.
 
 **Expected result:** The Book Review application is accessible through the public ALB, and book data is retrieved from the backend.
 
-![Book Review application and book data displayed through the public ALB in a browser](../images/bookreview-public-alb-books-displayed.png)
+![Book Review application and book data displayed through the public ALB in a browser](../images/manual/bookreview-public-alb-books-displayed.png)
 
 ---
 
@@ -991,14 +991,14 @@ Evidence labels distinguish results visible in repository screenshots from resul
 
 | # | Validation | Result | Evidence | Status |
 |---|---|---|---|---|
-| 1 | Open the application through the public ALB | Homepage displays book data | Screenshot: [public ALB application](../images/bookreview-public-alb-books-displayed.png) | Complete |
+| 1 | Open the application through the public ALB | Homepage displays book data | Screenshot: [public ALB application](../images/manual/bookreview-public-alb-books-displayed.png) | Complete |
 | 2 | Request `/api/books` through the public ALB | HTTP 200 with book data | Deployment record: [public ALB API verification](../troubleshooting/troubleshooting.md#t-04-books-not-displaying-through-the-public-alb) | Complete |
-| 3 | Check `bookreview-web-tg` | Web target is healthy | Screenshot: [healthy Web target](../images/bookreview-frontend-target-group.png) | Complete |
-| 4 | Check `bookreview-app-tg` | App target is healthy | Screenshot: [healthy App target](../images/bookreview-app-tg.png) | Complete |
+| 3 | Check `bookreview-web-tg` | Web target is healthy | Screenshot: [healthy Web target](../images/manual/bookreview-frontend-target-group.png) | Complete |
+| 4 | Check `bookreview-app-tg` | App target is healthy | Screenshot: [healthy App target](../images/manual/bookreview-app-tg.png) | Complete |
 | 5 | Request `/api/books` through the internal ALB | HTTP 200 with book data | Confirmed during manual deployment | Complete |
-| 6 | Verify backend connectivity to RDS | Backend returns records from `book_review_db` | Screenshots: [RDS connection](../images/bookreview-rds-connection.png), [backend API response](../images/bookreview-backend-curl-tests.png) | Complete |
-| 7 | Check App and RDS public accessibility | App has no public IP; RDS is not publicly accessible | Screenshot: [App instance has no public IP](../images/bookreview-app-ec2.png); RDS setting confirmed during deployment | Complete |
-| 8 | Register a user through the application | Registration succeeds | Screenshot: [registration success](../images/bookreview-registration-success.png) | Complete |
+| 6 | Verify backend connectivity to RDS | Backend returns records from `book_review_db` | Screenshots: [RDS connection](../images/manual/bookreview-rds-connection.png), [backend API response](../images/manual/bookreview-backend-curl-tests.png) | Complete |
+| 7 | Check App and RDS public accessibility | App has no public IP; RDS is not publicly accessible | Screenshot: [App instance has no public IP](../images/manual/bookreview-app-ec2.png); RDS setting confirmed during deployment | Complete |
+| 8 | Register a user through the application | Registration succeeds | Screenshot: [registration success](../images/manual/bookreview-registration-success.png) | Complete |
 
 **Validation summary:** The deployment confirms successful infrastructure setup, public frontend access, backend API connectivity, RDS integration, and user registration. Evidence is identified above as screenshot-verified or confirmed during the manual deployment; no other application functionality is claimed as validated.
 
@@ -1062,9 +1062,9 @@ If AWS reports a dependency error, inspect the resource references and clear the
 
 The screenshots below provide evidence for completed work. Hide account IDs, IP addresses, passwords and secrets before sharing screenshots publicly.
 
-- **Network:** [VPC and DNS](../images/bookreview-vpc.png), [six subnets](../images/bookreview-subnets.png), [Internet Gateway](../images/bookreview-igw.png), [NAT Gateway](../images/bookreview-nat-gateway.png), [route tables](../images/bookreview-public-rt.png), [App](../images/bookreview-private-app-rt.png) and [DB](../images/bookreview-private-db-rt.png), [security group inventory](../images/bookreview-security-groups.png).
-- **Database:** [DB subnet group](../images/bookreview-db-subnet-group.png), [RDS primary and replica](../images/bookreview-database-and-replica.png), and [connection from the App instance](../images/bookreview-rds-connection.png).
-- **Instances and backend:** [Bastion](../images/bookreview-bastion-ec2.png), [private App instance](../images/bookreview-app-ec2.png), [backend startup](../images/bookreview-backend-startup.png), [API responses](../images/bookreview-backend-curl-tests.png), and [PM2 status](../images/bookreview-pm2-process.png).
-- **Load balancers:** [Internal ALB](../images/bookreview-internal-alb.png), [healthy App target](../images/bookreview-app-tg.png), [active public ALB](../images/bookreview-public-alb.png), and [healthy Web target](../images/bookreview-frontend-target-group.png).
-- **Web tier:** [production build](../images/bookreview-frontend-production-build-success.png), [frontend PM2 process](../images/bookreview-frontend-pm2-start.png), [Nginx configuration](../images/bookreview-nginx-sites-available-config.png), [Nginx validation and API response](../images/bookreview-nginx-frontend-api-verification.png).
-- **End-to-end:** [Book Review application through the public ALB](../images/bookreview-public-alb-books-displayed.png).
+- **Network:** [VPC and DNS](../images/manual/bookreview-vpc.png), [six subnets](../images/manual/bookreview-subnets.png), [Internet Gateway](../images/manual/bookreview-igw.png), [NAT Gateway](../images/manual/bookreview-nat-gateway.png), [route tables](../images/manual/bookreview-public-rt.png), [App](../images/manual/bookreview-private-app-rt.png) and [DB](../images/manual/bookreview-private-db-rt.png), [security group inventory](../images/manual/bookreview-security-groups.png).
+- **Database:** [DB subnet group](../images/manual/bookreview-db-subnet-group.png), [RDS primary and replica](../images/manual/bookreview-database-and-replica.png), and [connection from the App instance](../images/manual/bookreview-rds-connection.png).
+- **Instances and backend:** [Bastion](../images/manual/bookreview-bastion-ec2.png), [private App instance](../images/manual/bookreview-app-ec2.png), [backend startup](../images/manual/bookreview-backend-startup.png), [API responses](../images/manual/bookreview-backend-curl-tests.png), and [PM2 status](../images/manual/bookreview-pm2-process.png).
+- **Load balancers:** [Internal ALB](../images/manual/bookreview-internal-alb.png), [healthy App target](../images/manual/bookreview-app-tg.png), [active public ALB](../images/manual/bookreview-public-alb.png), and [healthy Web target](../images/manual/bookreview-frontend-target-group.png).
+- **Web tier:** [production build](../images/manual/bookreview-frontend-production-build-success.png), [frontend PM2 process](../images/manual/bookreview-frontend-pm2-start.png), [Nginx configuration](../images/manual/bookreview-nginx-sites-available-config.png), [Nginx validation and API response](../images/manual/bookreview-nginx-frontend-api-verification.png).
+- **End-to-end:** [Book Review application through the public ALB](../images/manual/bookreview-public-alb-books-displayed.png).
